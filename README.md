@@ -2,6 +2,10 @@
 
 An APB4 master communicating with two memory-mapped slaves, written in Verilog HDL.
 
+## Overview Diagram
+
+![AMBA APB4 Subsystem overview diagram](docs/overview.png)
+
 ## Architecture
 
 | Module | Role |
