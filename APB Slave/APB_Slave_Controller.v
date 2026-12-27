@@ -35,14 +35,17 @@ module apb_slave_controller #(
     assign pready = 1'b1;
 
     always @(posedge pclk) begin
-        if (psel && penable) begin
+        // Read data is registered in the SETUP phase so that it is
+        // stable when the master samples it in the ACCESS phase.
+        if (psel && !penable && !pwrite)
+            prdata <= mem[word_index[11:0]];
+
+        if (psel && penable && !pslverr) begin
             if (pwrite) begin
                 if (pstrb[0]) mem[word_index[11:0]][ 7: 0] <= pwdata[ 7: 0];
                 if (pstrb[1]) mem[word_index[11:0]][15: 8] <= pwdata[15: 8];
                 if (pstrb[2]) mem[word_index[11:0]][23:16] <= pwdata[23:16];
                 if (pstrb[3]) mem[word_index[11:0]][31:24] <= pwdata[31:24];
-            end else begin
-                prdata <= mem[word_index[11:0]];
             end
         end
     end
