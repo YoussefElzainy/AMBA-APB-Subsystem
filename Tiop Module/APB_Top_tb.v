@@ -31,6 +31,15 @@ module tb_apb_subsystem;
     // Output Storage for Tasks
     reg [DWIDTH-1:0]    read_data_buf;
 
+    integer errors = 0;
+
+    task check(input ok, input [8*48-1:0] name);
+        begin
+            if (ok) $display("PASS: %0s", name);
+            else begin errors = errors + 1; $display("FAIL: %0s", name); end
+        end
+    endtask
+
     // =========================================================================
     // Device Under Test (DUT) Instantiation
     // =========================================================================
@@ -148,56 +157,33 @@ module tb_apb_subsystem;
         $display("[STATUS] System Reset De-asserted.\n");
         #10;
 
-        // ---------------------------------------------------------------------
-        // TEST 1: Full-Word Access to Slave 1 (Base Addr: 0x0000_0000)
-        // ---------------------------------------------------------------------
-        $display("--- TEST 1: Full-Word Access (Slave 1) ---");
+        // Full-word access, slave 1
         apb_write(32'h0000_0000, 32'hDEAD_BEEF, 4'b1111);
         apb_write(32'h0000_0004, 32'hCAFE_BABE, 4'b1111);
-
         apb_read(32'h0000_0000, read_data_buf);
-
-
+        check(read_data_buf === 32'hDEAD_BEEF, "slave 1 read back, word 0");
         apb_read(32'h0000_0004, read_data_buf);
-        $display("-> TEST 1 PASSED!\n");
+        check(read_data_buf === 32'hCAFE_BABE, "slave 1 read back, word 1");
 
-        // ---------------------------------------------------------------------
-        // TEST 2: Byte-Strobe Writes to Slave 2 (Base Addr: 0x0000_4000)
-        // ---------------------------------------------------------------------
-        $display("--- TEST 2: Byte-Strobe Masking (Slave 2) ---");
-        // Step A: Initialize location with 0x0000_0000
+        // Byte strobes, slave 2
         apb_write(32'h0000_4000, 32'h0000_0000, 4'b1111);
-
-        // Step B: Write lower two bytes only (pstrb = 4'b0011)
         apb_write(32'h0000_4000, 32'hFFFF_1234, 4'b0011);
-
-        // Step C: Verify top bytes remain 0x0000
         apb_read(32'h0000_4000, read_data_buf);
-        if (read_data_buf === 32'h0000_1234)
-            $display("-> Byte Strobe Verification PASSED! Expected: 0x00001234 | Got: 0x%08h\n", read_data_buf);
+        check(read_data_buf === 32'h0000_1234, "slave 2 byte strobes");
 
+        // Unmapped address
+        apb_write(32'h0000_8000, 32'hA5A5_A5A5, 4'b1111);
+        check(rsp_error === 1'b1, "PSLVERR on unmapped address");
 
-        // ---------------------------------------------------------------------
-        // TEST 3: Out-of-Bounds Address Detection (PSLVERR)
-        // ---------------------------------------------------------------------
-        $display("--- TEST 3: Out-Of-Bounds PSLVERR Verification ---");
-        // Memory depth is 4096 words (0x3FFF max offset). 
-        // Offset 0x4000 is 1 word past the boundary!
-        apb_write(32'h0000_3FFF + 32'h0000_0001, 32'hA5A5_A5A5, 4'b1111);
-        if (rsp_error)
-            $display("-> PSLVERR correctly generated for Out-Of-Bounds address!\n");
-
-
-        // ---------------------------------------------------------------------
-        // TEST 4: Back-To-Back Stream Transfers
-        // ---------------------------------------------------------------------
-        $display("--- TEST 4: Streaming Back-To-Back Transfers ---");
+        // Consecutive transfers
         apb_write(32'h0000_4008, 32'h1111_2222, 4'b1111);
         apb_write(32'h0000_400C, 32'h3333_4444, 4'b1111);
         apb_read(32'h0000_4008, read_data_buf);
+        check(read_data_buf === 32'h1111_2222, "consecutive transfer 1");
         apb_read(32'h0000_400C, read_data_buf);
-        $display("-> Back-To-Back Stream PASSED!\n");
+        check(read_data_buf === 32'h3333_4444, "consecutive transfer 2");
 
+        $display("Errors: %0d", errors);
         $display("==================================================");
         $display("       ALL APB SUBSYSTEM TESTS COMPLETED         ");
         $display("==================================================");

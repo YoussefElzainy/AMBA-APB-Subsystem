@@ -149,7 +149,7 @@ module apb_subsystem_top #(
     // APB Response Multiplexer
     // Route slave outputs back to the master based on active select signals
     assign pready_bus  = psel1 ? pready_s1  : (psel2 ? pready_s2  : 1'b1);
-    assign pslverr_bus = psel1 ? pslverr_s1 : (psel2 ? pslverr_s2 : 1'b0);
+    assign pslverr_bus = psel1 ? pslverr_s1 : (psel2 ? pslverr_s2 : (psel_master & penable)); // unmapped address
     assign prdata_bus  = psel1 ? prdata_s1  : (psel2 ? prdata_s2  : {DWIDTH{1'b0}});
 
 endmodule
